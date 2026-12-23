@@ -22,7 +22,7 @@ Browser (React)
   └── Socket.IO ──────── authenticated user channels
 ```
 
-REST writes validate membership and persist data before Socket.IO broadcasts to the authorized recipients. The browser does not choose the sender identity. Session tokens are random, stored as hashes, and expire after seven days. Socket connections are authenticated on handshake; logout revokes and disconnects the corresponding session.
+REST writes validate membership and persist data before Socket.IO broadcasts to the authorized recipients. The browser does not choose the sender identity. Session tokens are random, stored as hashes, and expire after thirty days. Socket connections are authenticated on handshake; logout revokes and disconnects the corresponding session.
 
 ## Quick start (Docker)
 
@@ -110,3 +110,22 @@ frontend/  React/Vite UI, authentication, conversation workspace, styling
 .github/   CI workflow
 Dockerfile and compose.yaml
 ```
+
+## Public hosted release
+
+The GitHub MERN build remains fully supported. NexChat's shareable hosted build uses the same React UI and a Cloudflare Worker, D1 database, and R2 file storage (see `cloud/worker.mjs`). The hosted transport uses incremental authenticated HTTP synchronization about every 1.5 seconds while visible, rather than a long-lived Socket.IO server. Sends remain optimistic and are persisted on the server.
+
+- New accounts require a display name, email, and password (12 characters minimum on hosted build). There are no seeded/demo accounts.
+- Sessions use a random, hashed server-side token and a 30-day HttpOnly, Secure, SameSite=Lax cookie. Logout revokes the session. Account data and conversation history remain in the database.
+- Hosted credentials use salted PBKDF2-HMAC-SHA256 with a server-side HMAC pepper. Set `NEXCHAT_PASSWORD_PEPPER` as a secret through the hosting platform before deployment; keep it stable and never commit it. Cloudflare limits the native PBKDF2 operation to 100,000 iterations.
+- Email addresses are login identifiers, not verified addresses. Email verification, password reset, end-to-end encryption and moderation/reporting are not included yet. Do not use this release for sensitive conversations.
+- Hosted API integration test: `node --test cloud/worker.test.mjs` (Node 24, in-memory SQLite adapter; actual hosting uses D1).
+
+To rebuild the hosted adapter with Sites, create `.openai/hosting.json` containing your actual hosting project ID and bindings `{"project_id":"YOUR_SITE_PROJECT_ID","d1":"DB","r2":"BUCKET"}`, and run:
+
+```sh
+npm --prefix frontend ci
+node scripts/build-cloud.mjs
+```
+
+Apply the ordered migration under `drizzle/` through the hosting deployment workflow, deploy `dist/server/index.js` with the manifest and migrations, and provision the runtime secret. Never copy preview data, credentials, or databases into production.

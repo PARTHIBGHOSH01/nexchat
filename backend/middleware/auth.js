@@ -3,7 +3,7 @@ const Session = require("../models/Session");
 const User = require("../models/User");
 const { wrap } = require("../lib/utils");
 const COOKIE = "nexchat_session";
-const MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+const MAX_AGE = 30 * 24 * 60 * 60 * 1000;
 const digest = value => createHash("sha256").update(value).digest("hex");
 function readToken(header = "") {
   const item = header.split(";").map(part => part.trim()).find(part => part.startsWith(COOKIE + "="));

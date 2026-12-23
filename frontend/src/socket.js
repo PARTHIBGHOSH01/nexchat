@@ -1,2 +1,3 @@
 import { io } from "socket.io-client";
-export default io({ autoConnect: false });
+import HostedSocket from "./hostedSocket";
+export default import.meta.env.VITE_NEXCHAT_TRANSPORT === "sync" ? new HostedSocket() : io({ autoConnect: false });

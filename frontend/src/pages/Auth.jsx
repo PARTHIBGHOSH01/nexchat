@@ -4,6 +4,7 @@ import { ArrowRight, Eye, EyeOff, MessageCircle, Orbit, ShieldCheck, Users, Zap 
 import { useAuth } from "../context/AuthContext";
 export default function Auth({ mode }) {
   const register = mode === "register";
+  const passwordMin = import.meta.env.VITE_NEXCHAT_TRANSPORT === "sync" ? 12 : 8;
   const { signIn } = useAuth();
   const [name,setName] = useState("");
   const [email,setEmail] = useState("");
@@ -23,10 +24,11 @@ export default function Auth({ mode }) {
         <form onSubmit={submit} className="auth-form">
           {register && <label>Display name<input required value={name} minLength={2} maxLength={60} onChange={e=>setName(e.target.value)} autoComplete="name" placeholder="Your name"/></label>}
           <label>Email<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label>
-          <label>Password<div className="password-field"><input required type={visible?"text":"password"} minLength={register?8:undefined} autoComplete={register?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder={register?"At least 8 characters":"Enter your password"}/><button type="button" className="icon-btn" aria-label={visible?"Hide password":"Show password"} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={19}/>:<Eye size={19}/>}</button></div></label>
+          <label>Password<div className="password-field"><input required type={visible?"text":"password"} minLength={register?passwordMin:undefined} autoComplete={register?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder={register?`At least ${passwordMin} characters`:"Enter your password"}/><button type="button" className="icon-btn" aria-label={visible?"Hide password":"Show password"} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={19}/>:<Eye size={19}/>}</button></div></label>
           {error && <div className="error" role="alert">{error}</div>}
           <button className="primary auth-submit" disabled={busy}>{busy?"Please wait…":register?"Create account":"Sign in"}<ArrowRight size={18}/></button>
         </form>
+        {register && <p className="muted" style={{fontSize:13,lineHeight:1.5}}>Your account stays signed in on this device for up to 30 days. Email verification and password reset are not yet available. Messages are stored on the server, not end-to-end encrypted.</p>}
         <p className="auth-switch">{register?"Already a member?":"New to NexChat?"} <Link to={register?"/login":"/register"}>{register?"Sign in":"Create an account"}</Link></p>
       </div>
       <small>© {new Date().getFullYear()} NexChat · Built by Parthib Ghosh</small>
