@@ -91,8 +91,16 @@ function createApp() {
     socket.join(["user:" + userId, "session:" + sessionId]);
     presence.set(userId, (presence.get(userId) || 0) + 1);
     announcePresence();
-    const expiry = setTimeout(() => socket.disconnect(true), Math.max(0, expiresAt - Date.now()));
-    expiry.unref();
+    let expiry;
+    // Node timers cannot represent more than 2^31-1 milliseconds. Re-arm
+    // long-lived sessions at that boundary rather than disconnecting at 1 ms.
+    const scheduleExpiry = () => {
+      const remaining = expiresAt - Date.now();
+      if (remaining <= 0) return socket.disconnect(true);
+      expiry = setTimeout(scheduleExpiry, Math.min(remaining, 2_147_483_647));
+      expiry.unref();
+    };
+    scheduleExpiry();
     let lastTyping = 0;
     const activeTyping = new Set();
     socket.on("typing", async (payload) => {
