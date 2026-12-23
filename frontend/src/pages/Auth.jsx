@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Eye, EyeOff, MessageCircle, ShieldCheck, Users, Zap } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, MessageCircle, Orbit, ShieldCheck, Users, Zap } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 export default function Auth({ mode }) {
   const register = mode === "register";
@@ -17,7 +17,7 @@ export default function Auth({ mode }) {
   }
   return <main className="auth-layout">
     <section className="auth-left">
-      <div className="brand"><span className="brand-mark"><MessageCircle size={23}/></span>NexChat</div>
+      <div className="brand"><span className="brand-mark"><Orbit size={23}/></span>NexChat</div>
       <div className="auth-content">
         <div className="auth-heading"><h1>{register ? "Make room for conversation." : "Good to see you again."}</h1><p>{register ? "Create your account and start a conversation." : "Sign in to pick up where you left off."}</p></div>
         <form onSubmit={submit} className="auth-form">
