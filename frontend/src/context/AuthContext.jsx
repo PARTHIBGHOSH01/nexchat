@@ -1,57 +1,20 @@
-import { createContext, useContext, useState, useEffect } from "react";
-import axios from "axios";
-
-const AuthContext = createContext();
-
-export const AuthProvider = ({ children }) => {
+import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { api } from "../api";
+const AuthContext = createContext(null);
+export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem("token") || "");
   const [loading, setLoading] = useState(true);
-
-  // Set axios default auth header
-  useEffect(() => {
-    if (token) {
-      axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-    } else {
-      delete axios.defaults.headers.common["Authorization"];
-    }
-  }, [token]);
-
-  // On app load, verify token and fetch user
-  useEffect(() => {
-    const verifyUser = async () => {
-      if (!token) { setLoading(false); return; }
-      try {
-        const { data } = await axios.get("/api/auth/me");
-        setUser(data);
-      } catch {
-        logout();
-      } finally {
-        setLoading(false);
-      }
-    };
-    verifyUser();
+  const [error, setError] = useState("");
+  const restore = useCallback(async () => {
+    setLoading(true); setError("");
+    try { setUser(await api("/auth/me")); }
+    catch (e) { if (e.status !== 401) setError(e.message); setUser(null); }
+    finally { setLoading(false); }
   }, []);
-
-  const login = (userData, jwt) => {
-    setUser(userData);
-    setToken(jwt);
-    localStorage.setItem("token", jwt);
-    axios.defaults.headers.common["Authorization"] = `Bearer ${jwt}`;
-  };
-
-  const logout = () => {
-    setUser(null);
-    setToken("");
-    localStorage.removeItem("token");
-    delete axios.defaults.headers.common["Authorization"];
-  };
-
-  return (
-    <AuthContext.Provider value={{ user, token, loading, login, logout }}>
-      {children}
-    </AuthContext.Provider>
-  );
-};
-
+  useEffect(() => { restore(); }, [restore]);
+  const signIn = async (mode, data) => setUser(await api("/auth/" + mode, { method: "POST", body: data }));
+  const logout = async () => { await api("/auth/logout", { method: "POST" }); setUser(null); };
+  const update = async data => setUser(await api("/auth/me", { method: "PATCH", body: data }));
+  return <AuthContext.Provider value={{ user, loading, error, restore, signIn, logout, update }}>{children}</AuthContext.Provider>;
+}
 export const useAuth = () => useContext(AuthContext);

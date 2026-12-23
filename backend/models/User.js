@@ -1,45 +1,16 @@
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 
-const userSchema = new mongoose.Schema(
-  {
-    name: {
-      type: String,
-      required: [true, "Name is required"],
-      trim: true,
-      minlength: 2,
-      maxlength: 30,
-    },
-    email: {
-      type: String,
-      required: [true, "Email is required"],
-      unique: true,
-      lowercase: true,
-      trim: true,
-    },
-    password: {
-      type: String,
-      required: [true, "Password is required"],
-      minlength: 6,
-    },
-    avatar: {
-      type: String,
-      default: "",
-    },
-  },
-  { timestamps: true }
-);
-
-// Hash password before saving
-userSchema.pre("save", async function (next) {
-  if (!this.isModified("password")) return next();
-  this.password = await bcrypt.hash(this.password, 10);
-  next();
+const schema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true, minlength: 2, maxlength: 60 },
+  email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 254 },
+  password: { type: String, required: true, select: false },
+  bio: { type: String, trim: true, maxlength: 160, default: "" },
+  avatar: { type: String, default: "" },
+  lastSeenAt: Date
+}, { timestamps: true });
+schema.pre("save", async function () {
+  if (this.isModified("password")) this.password = await bcrypt.hash(this.password, 12);
 });
-
-// Compare password helper
-userSchema.methods.matchPassword = async function (entered) {
-  return bcrypt.compare(entered, this.password);
-};
-
-module.exports = mongoose.model("User", userSchema);
+schema.methods.matchPassword = function (value) { return bcrypt.compare(value, this.password); };
+module.exports = mongoose.model("User", schema);

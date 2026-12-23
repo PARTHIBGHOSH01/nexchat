@@ -1,58 +1,48 @@
 const express = require("express");
-const jwt = require("jsonwebtoken");
 const User = require("../models/User");
-const { verifyToken } = require("../middleware/auth");
-
+const Session = require("../models/Session");
+const { verifyToken, startSession, cookieOptions, COOKIE, readToken, digest } = require("../middleware/auth");
+const { wrap, str, fail, publicUser } = require("../lib/utils");
 const router = express.Router();
-
-const generateToken = (id) =>
-  jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "7d" });
-
-// POST /api/auth/register
-router.post("/register", async (req, res) => {
-  try {
-    const { name, email, password } = req.body;
-    if (!name || !email || !password)
-      return res.status(400).json({ message: "All fields are required" });
-
-    const exists = await User.findOne({ email });
-    if (exists)
-      return res.status(400).json({ message: "Email already registered" });
-
-    const user = await User.create({ name, email, password });
-    res.status(201).json({
-      token: generateToken(user._id),
-      user: { _id: user._id, name: user.name, email: user.email },
-    });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
+const emailOf = value => {
+  const email = str(value, 3, 254, "Email").toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, "Enter a valid email address.");
+  return email;
+};
+const me = user => ({ ...publicUser(user), email: user.email });
+router.post("/register", wrap(async (req, res) => {
+  const name = str(req.body.name, 2, 60, "Name");
+  const email = emailOf(req.body.email);
+  const password = req.body.password;
+  if (typeof password !== "string" || password.length < 8 || Buffer.byteLength(password) > 72) {
+    fail(400, "Use a password of at least 8 characters and at most 72 UTF-8 bytes.");
   }
-});
-
-// POST /api/auth/login
-router.post("/login", async (req, res) => {
-  try {
-    const { email, password } = req.body;
-    if (!email || !password)
-      return res.status(400).json({ message: "All fields are required" });
-
-    const user = await User.findOne({ email });
-    if (!user || !(await user.matchPassword(password)))
-      return res.status(401).json({ message: "Invalid email or password" });
-
-    res.json({
-      token: generateToken(user._id),
-      user: { _id: user._id, name: user.name, email: user.email },
-    });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
+  const user = await User.create({ name, email, password });
+  await startSession(res, user);
+  res.status(201).json(me(user));
+}));
+router.post("/login", wrap(async (req, res) => {
+  const email = emailOf(req.body.email);
+  const password = req.body.password;
+  if (typeof password !== "string" || Buffer.byteLength(password) > 72) fail(400, "Invalid password.");
+  const user = await User.findOne({ email }).select("+password");
+  if (!user || !await user.matchPassword(password)) fail(401, "Invalid email or password.");
+  await startSession(res, user);
+  res.json(me(user));
+}));
+router.get("/me", verifyToken, (req, res) => res.json(me(req.user)));
+router.patch("/me", verifyToken, wrap(async (req, res) => {
+  req.user.name = str(req.body.name, 2, 60, "Name");
+  req.user.bio = str(req.body.bio ?? "", 0, 160, "Bio");
+  await req.user.save();
+  res.json(me(req.user));
+}));
+router.post("/logout", wrap(async (req, res) => {
+  const token = readToken(req.headers.cookie);
+  if (token) {
+    const session = await Session.findOneAndDelete({ digest: digest(token) });
+    if (session) req.app.get("io").in("session:" + session._id).disconnectSockets(true);
   }
-});
-
-// GET /api/auth/me  — verify token & return user
-router.get("/me", verifyToken, (req, res) => {
-  const { _id, name, email } = req.user;
-  res.json({ _id, name, email });
-});
-
+  res.clearCookie(COOKIE, cookieOptions()).sendStatus(204);
+}));
 module.exports = router;
